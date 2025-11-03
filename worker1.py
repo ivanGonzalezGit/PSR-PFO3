@@ -1,6 +1,7 @@
 import socket
 import json
-import time
+import db
+import sqlite3
 
 HOST = 'localhost'
 PORT = 8081
@@ -16,18 +17,40 @@ def manejar_tarea(tarea_dict):
 
     print(f"[WORKER1] Procesando tarea: {tarea}")
 
-    # Simular procesamiento según la opción
     match opcion:
         case "1":
-            msg = f"Tarea agendada: {tarea}"
+            try:
+                # with ya cierra la conexión al terminar
+                with sqlite3.connect('tareasDB.db') as conn:
+                    cursor = conn.cursor()
+                    cursor.execute("INSERT INTO tareas (tarea) VALUES (?)", (tarea,))
+                    conn.commit()
+                    msg = f"Tarea agendada: {tarea}"
+            except sqlite3.Error as e:
+                msg = f"Error al guardar tarea: {e}"
+
         case "2":
-            msg = "Listado de tareas (simulado)"
+            try:
+                with sqlite3.connect('tareasDB.db') as conn:
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT * FROM tareas")
+                    tareas = cursor.fetchall()
+                    msg = f"Listado de tareas: {tareas}"
+            except sqlite3.Error as e:
+                msg = f"Error al listar tareas: {e}"
+
         case "3":
-            msg = f"Tarea eliminada: {tarea}"
+            try:
+                with sqlite3.connect('tareasDB.db') as conn:
+                    cursor = conn.cursor()
+                    cursor.execute("DELETE FROM tareas WHERE id_tarea = ?", (int(tarea),))
+                    conn.commit()
+                    msg = f"Tarea eliminada: {tarea}"
+            except sqlite3.Error as e:
+                msg = f"Error al eliminar tarea: {e}"
+        
         case _:
             msg = "Opción no válida"
-
-    time.sleep(2)  # simula tiempo de procesamiento
 
     estado = "1"  # vuelve a estar disponible
     print(f"[WORKER1] Tarea completada: {tarea}")

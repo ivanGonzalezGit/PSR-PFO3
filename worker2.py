@@ -1,14 +1,14 @@
 import socket
 import json
-import time
+import db
+import sqlite3
 
 HOST = 'localhost'
 PORT = 8082
 
-estado = "1"  # disponible
+estado = "1"
 
 def manejar_tarea(tarea_dict):
-    # cuando el worker recibe una tarea, se marca como ocupado
     global estado
     estado = "0"
     tarea = tarea_dict.get("tarea", "")
@@ -16,20 +16,41 @@ def manejar_tarea(tarea_dict):
 
     print(f"[WORKER2] Procesando tarea: {tarea}")
 
-    # Simular procesamiento según la opción
     match opcion:
         case "1":
-            msg = f"Tarea agendada: {tarea}"
+            try:
+                with sqlite3.connect('tareasDB.db') as conn:
+                    cursor = conn.cursor()
+                    cursor.execute("INSERT INTO tareas (tarea) VALUES (?)", (tarea,))
+                    conn.commit()
+                    msg = f"Tarea agendada: {tarea}"
+            except sqlite3.Error as e:
+                msg = f"Error al guardar tarea: {e}"
+
         case "2":
-            msg = "Listado de tareas (simulado)"
+            try:
+                with sqlite3.connect('tareasDB.db') as conn:
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT * FROM tareas")
+                    tareas = cursor.fetchall()
+                    msg = f"Listado de tareas: {tareas}"
+            except sqlite3.Error as e:
+                msg = f"Error al listar tareas: {e}"
+
         case "3":
-            msg = f"Tarea eliminada: {tarea}"
+            try:
+                with sqlite3.connect('tareasDB.db') as conn:
+                    cursor = conn.cursor()
+                    cursor.execute("DELETE FROM tareas WHERE id_tarea = ?", (int(tarea),))
+                    conn.commit()
+                    msg = f"Tarea eliminada: {tarea}"
+            except sqlite3.Error as e:
+                msg = f"Error al eliminar tarea: {e}"
+        
         case _:
             msg = "Opción no válida"
 
-    time.sleep(2)  # simula tiempo de procesamiento
-
-    estado = "1"  # vuelve a estar disponible
+    estado = "1"
     print(f"[WORKER2] Tarea completada: {tarea}")
     return msg
 
@@ -41,15 +62,12 @@ print("[WORKER2] Esperando conexión")
 try:
     while True:
         server_socket, server_address = worker2_socket.accept()
-        # al conectarse, el worker envía su estado automáticamente
         server_socket.send(estado.encode('utf-8'))
 
-        # Recibe datos del servidor (la tarea) si está disponible
         data = server_socket.recv(4096).decode('utf-8')
         if data:
             tarea_dict = json.loads(data)
             respuesta = manejar_tarea(tarea_dict)
-            # Enviar respuesta al servidor
             server_socket.send(respuesta.encode('utf-8'))
 
         server_socket.close()
