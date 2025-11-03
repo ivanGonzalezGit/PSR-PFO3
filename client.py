@@ -30,7 +30,6 @@ try:
     print(f"[CLIENTE] {mensaje_conexion}")
     time.sleep(1.5)
 
-
     while True:
         opcion = header()
         tarea = ""
